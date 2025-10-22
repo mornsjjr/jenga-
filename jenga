@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jenga Questions</title>
+<style>
+body {
+  background: linear-gradient(180deg, #e8ebef 0%, #f9fafb 100%);
+  margin: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: "Inter", sans-serif;
+  overflow: hidden;
+}
+
+.tower {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 6px;
+  transition: transform 1s ease, opacity 1s ease;
+}
+
+.tower.fall {
+  transform: translateY(150px) rotateZ(90deg);
+  opacity: 0;
+}
+
+.row {
+  display: flex;
+  gap: 6px;
+}
+
+.block {
+  width: 120px;
+  height: 38px;
+  border-radius: 6px;
+  background: linear-gradient(145deg, #d9a66d, #b17a45);
+  box-shadow: inset 2px 2px 4px rgba(255,255,255,0.4),
+              inset -3px -3px 6px rgba(0,0,0,0.25),
+              0 6px 10px rgba(0,0,0,0.25);
+  cursor: pointer;
+  transition: transform 0.3s ease, opacity 0.5s ease;
+}
+
+.block:hover {
+  transform: translateY(-4px);
+}
+
+.block.removed {
+  opacity: 0;
+  transform: translateY(-50px) scale(0.9);
+  pointer-events: none;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.92);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 10;
+  color: white;
+  text-align: center;
+  padding: 20px;
+}
+
+.question-box {
+  max-width: 900px;
+  width: 90%;
+}
+
+.question-box h2 {
+  font-size: clamp(24px,5vw,52px);
+  margin-bottom: 40px;
+}
+
+.btn {
+  background: #0ea5a3;
+  color: white;
+  border: none;
+  padding: 14px 28px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 18px;
+  font-weight: 600;
+  transition: background 0.2s;
+}
+
+.btn:hover {
+  background: #0b837f;
+}
+
+.reset {
+  margin-top: 20px;
+  background: #475569;
+  color: white;
+  padding: 10px 20px;
+  border-radius: 8px;
+  border: none;
+  font-weight: 600;
+  cursor: pointer;
+}
+</style>
+</head>
+<body>
+
+<div class="tower" id="tower"></div>
+
+<div id="modal" class="modal-backdrop" style="display:none;">
+  <div class="question-box">
+    <h2 id="questionText"></h2>
+    <button id="nextBtn" class="btn">Next</button>
+  </div>
+</div>
+
+<button id="resetBtn" class="reset">Reset Tower</button>
+
+<script>
+const QUESTIONS = [
+  "What's your name?",
+  "How old are you?",
+  "What's your favourite color?",
+  "Do you have any pets?",
+  "What's your favourite food?",
+  "What do you like to do for fun?",
+  "What is your favourite animal?",
+  "What is in your school bag?",
+  "What is your favourite season?",
+  "Can you play a musical instrument?",
+  "What is your favourite toy or game?",
+  "What did you do yesterday?",
+  "What do you want to be when you grow up?",
+  "What is your favourite day of the week?",
+  "What is your favourite fruit?",
+  "What is your favourite subject in school?",
+  "What is your favourite drink?",
+  "What is your favourite number?",
+  "What is your favourite room in your house?",
+  "What is your favourite holiday?"
+];
+
+const ROWS = 9;
+const BLOCKS_PER_ROW = 3;
+
+const towerEl = document.getElementById("tower");
+const modalEl = document.getElementById("modal");
+const qText = document.getElementById("questionText");
+const nextBtn = document.getElementById("nextBtn");
+const resetBtn = document.getElementById("resetBtn");
+
+let fallen = false;
+let qIndex = 0;
+let state = [];
+
+function makeTower() {
+  towerEl.innerHTML = "";
+  towerEl.classList.remove("fall");
+  fallen = false;
+  state = [];
+
+  for (let i = 0; i < ROWS; i++) {
+    const row = document.createElement("div");
+    row.className = "row";
+    const rowState = [];
+
+    for (let j = 0; j < BLOCKS_PER_ROW; j++) {
+      const block = document.createElement("div");
+      block.className = "block";
+      block.onclick = () => handleClick(block, i, j);
+      block.addEventListener("touchstart", e => { e.preventDefault(); handleClick(block, i, j); });
+      row.appendChild(block);
+      rowState.push(false);
+    }
+
+    towerEl.appendChild(row);
+    state.push(rowState);
+  }
+}
+
+function nextQuestion() {
+  const q = QUESTIONS[qIndex];
+  qIndex = (qIndex + 1) % QUESTIONS.length;
+  return q;
+}
+
+function handleClick(block, rowIndex, colIndex) {
+  if (fallen || block.classList.contains("removed")) return;
+
+  // Анимация исчезновения дощечки
+  block.classList.add("removed");
+  state[rowIndex][colIndex] = true;
+  navigator.vibrate?.(50);
+
+  qText.textContent = nextQuestion();
+  modalEl.style.display = "flex";
+
+  // Проверка на game over
+  if (isGameOver()) {
+    fallen = true;
+    document.querySelectorAll(".block").forEach(b => b.style.pointerEvents = "none");
+    // Анимация падения башни через 0.5 секунды
+    setTimeout(() => {
+      towerEl.classList.add("fall");
+      navigator.vibrate?.([100,50,100]);
+    }, 500);
+  }
+}
+
+function isGameOver() {
+  // Game over если средний блок удалён
+  for (let i = 0; i < state.length; i++) {
+    if (BLOCKS_PER_ROW === 3 && state[i][1]) return true;
+  }
+  // Или если осталось ≤3 блока → падает
+  let remaining = 0;
+  state.forEach(row => row.forEach(b => { if (!b) remaining++; }));
+  if (remaining <= 3) return true;
+
+  return false;
+}
+
+nextBtn.onclick = () => {
+  modalEl.style.display = "none";
+};
+
+resetBtn.onclick = () => {
+  makeTower();
+};
+
+makeTower();
+</script>
+</body>
+</html>
